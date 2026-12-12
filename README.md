@@ -2,11 +2,19 @@
 
 LAAM Express เป็นเว็บเดียวสำหรับติดตามพัสดุ บัญชีลูกค้า และงานไรเดอร์ หน้าแรกเปิดแบบฟอร์มติดตามได้ทันที ส่วน My Parcels แสดงรายการตามบัญชีลูกค้า หน้า Assignments ของไรเดอร์แสดงงานรับและส่งพร้อมกันแยกตามจุดแวะ
 
+## Parcel lifecycle
+
+**ผู้รับผิดชอบฟีเจอร์ · Harit Prachuabmoh (Anfield) · [@Skullj3aby](https://github.com/Skullj3aby)**
+
+ลูกค้ากด **Create parcel** เพื่อรับเลขติดตาม ระบบมอบงานให้ไรเดอร์ที่มีงานค้างน้อยที่สุดทันที ไรเดอร์กด **Update status** ทีละขั้นจนส่งสำเร็จ ลูกค้าดูประวัติได้จาก My parcels หรือ Track Parcel
+
+[ขั้นตอนสาธิตและเตรียม Render](docs/PARCEL_LIFECYCLE.md) · [Migration 004](database/migrations/004_parcel_lifecycle.sql)
+
 ## เปิดเว็บ
 
 ต้องมี Node.js และ PostgreSQL สำหรับฐานข้อมูลใหม่ ให้รัน `database/schema.sql` แล้วตามด้วย `database/seed.sql` ถ้าต้องการข้อมูลตัวอย่าง สำหรับการตั้ง login ของแอปแบบจำกัดสิทธิ์ ให้รัน `database/access_control.sql` และ `database/backend_read_access.sql` ก่อน migration
 
-รัน migration `database/migrations/002_accounts.sql` และ `database/migrations/003_rider_route_stops.sql` ตามลำดับ โดยใช้สิทธิ์ของเจ้าของ schema และข้ามไฟล์ที่รันสำเร็จไปแล้ว หากใช้ `laam_backend_reader` ให้ตั้ง role และสิทธิ์พื้นฐานก่อนรัน migrations ตาม [คู่มือการตั้งค่า PostgreSQL](docs/US1_US3_SETUP_TH.md#ติดตั้ง-postgresql-ภายหลัง-ยังไม่ต้องทำตอนนี้)
+รัน migration `database/migrations/002_accounts.sql` `database/migrations/003_rider_route_stops.sql` และ `database/migrations/004_parcel_lifecycle.sql` ตามลำดับ โดยใช้สิทธิ์ของเจ้าของ schema และข้ามไฟล์ที่รันสำเร็จไปแล้ว หากใช้ `laam_backend_reader` ให้ตั้ง role และสิทธิ์พื้นฐานก่อนรัน migrations ตาม [คู่มือการตั้งค่า PostgreSQL](docs/US1_US3_SETUP_TH.md#ติดตั้ง-postgresql-ภายหลัง-ยังไม่ต้องทำตอนนี้)
 
 ตั้งค่าการเชื่อมต่อใน `server/.env` ตาม `server/.env.example` แล้วรันจากโฟลเดอร์โปรเจกต์
 

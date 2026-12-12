@@ -32,7 +32,12 @@ function groupStops(assignments) {
   return [...groups.values()];
 }
 
-function createRiderRouter({ repository, riderTokens, sessionAccount }) {
+const nextStatus = new Map([
+  ['Parcel Created', 'Picked Up'], ['Order Created', 'Picked Up'],
+  ['Picked Up', 'In Transit'], ['In Transit', 'Out for Delivery'], ['Out for Delivery', 'Delivered']
+]);
+
+function createRiderRouter({ repository, riderTokens, sessionAccount, checkWrite }) {
   const router = express.Router();
   const credentials = Object.entries(riderTokens).map(([token, id]) => [Buffer.from(token), id]);
   async function authenticate(req, res, next) {
@@ -64,7 +69,11 @@ function createRiderRouter({ repository, riderTokens, sessionAccount }) {
   router.get('/riders/me/route', authenticate, async (req, res, next) => {
     try {
       const riderId = req.rider.employee_id;
-      res.json({ riderId, stops: groupStops(await repository.findAssignments(riderId)) });
+      const tasks = await repository.findAssignments(riderId);
+      for (const task of tasks) {
+        if (task.type === 'delivery') task.nextStatus = nextStatus.get(task.status) || null;
+      }
+      res.json({ riderId, stops: groupStops(tasks) });
     } catch (error) { next(error); }
   });
 
@@ -80,6 +89,26 @@ function createRiderRouter({ repository, riderTokens, sessionAccount }) {
       } catch (error) { next(error); }
     });
   }
+  router.patch('/tasks/:taskId/status', authenticate, checkWrite, async (req, res, next) => {
+    const { taskId } = req.params;
+    const match = /^D-([1-9]\d{0,9})$/.exec(taskId);
+    const { status, proof } = req.body || {};
+    if (!match || Number(match[1]) > 2147483647 || ![...nextStatus.values()].includes(status)) {
+      return res.status(400).json({ error: 'Invalid delivery task or status.' });
+    }
+    if (status === 'Delivered' && (typeof proof !== 'string' || !proof.trim() ||
+        proof.length > 255 || proof.includes('\0'))) {
+      return res.status(400).json({ error: 'Enter a delivery confirmation (up to 255 characters).' });
+    }
+    try {
+      const result = await repository.advanceDelivery(req.rider.employee_id, Number(match[1]), status,
+        status === 'Delivered' ? proof.trim() : null);
+      if (result === 'missing') return res.status(404).json({ error: 'Assignment not found or not assigned to you.' });
+      if (result !== 'ok') return res.status(409).json({ error: 'Status has changed. Refresh your assignments.' });
+      res.json({ taskId, status, nextStatus: nextStatus.get(status) || null });
+    } catch (error) { next(error); }
+  });
+
   router.get('/tasks/:taskId/contact', authenticate, async (req, res, next) => {
     const taskId = req.params.taskId;
     const match = /^(?:P-([1-9]\d*)-O-([1-9]\d*)|D-([1-9]\d*))$/.exec(taskId);

@@ -1,10 +1,11 @@
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from "/config/environment.js";
 
-export async function riderRequest(path) {
+export async function riderRequest(path, options = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
       credentials: "same-origin",
       cache: "no-store", signal: controller.signal
     });

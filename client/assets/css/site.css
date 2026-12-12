@@ -233,3 +233,35 @@
   .auth-header { min-height: 62px; padding-inline: 15px; }
   .header-inner nav .login-link { padding: 7px 9px; }
 }
+
+/* Parcel booking and rider handoff */
+#parcel-dialog { width: min(620px, calc(100% - 24px)); padding: clamp(16px, 4vw, 28px); }
+#parcel-form fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  border: none;
+  margin: 0;
+  padding: 0;
+  gap: 10px 14px;
+}
+#parcel-form legend { font-weight: 750; color: var(--site-navy); margin-bottom: 8px; }
+#parcel-form .wide { grid-column: 1 / -1; }
+#parcel-form select {
+  font: inherit;
+  color: var(--site-ink);
+  background: #fbfdff;
+  border: 1px solid #b9cad9;
+  border-radius: 8px;
+  min-height: 43px;
+  padding: 8px;
+}
+#detail-task-id, .route-task-name, .parcel-card h3 { overflow-wrap: anywhere; }
+#status-message { margin: 0; color: var(--site-navy); }
+@media (max-width: 540px) {
+  .detail-task-header { flex-wrap: wrap; }
+  #detail-task-id { font-size: .9rem; }
+  #parcel-form fieldset { grid-template-columns: minmax(0, 1fr); }
+  #parcel-form input, #parcel-form select { font-size: 16px; }
+  .section-head { flex-wrap: wrap; }
+}

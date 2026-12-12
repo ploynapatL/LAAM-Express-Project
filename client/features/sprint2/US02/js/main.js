@@ -16,6 +16,12 @@ const taskLabels = { pickup: "Pickup", delivery: "Delivery" };
 let currentView = "route";
 let openedFrom;
 let contactRequest = 0;
+let currentTask;
+let routeVersion = 0;
+let previousStops = "";
+const statusForm = byId("status-form");
+const update = byId("update-status");
+const message = byId("status-message");
 
 function formatDate(date) {
   return dateFormat.format(new Date(date + "T00:00:00Z"));
@@ -84,13 +90,23 @@ async function loadContact(taskId) {
 
 function openDetails(task, stop, button) {
   openedFrom = button;
+  currentTask = task;
+  const collecting = task.status === "Parcel Created";
+  statusForm.reset();
+  statusForm.hidden = !task.nextStatus;
+  const finalStep = task.nextStatus === "Delivered";
+  byId("proof-label").hidden = !finalStep;
+  statusForm.elements.proof.required = finalStep;
+  update.textContent = task.nextStatus ? "Update status → " + task.nextStatus : "";
+  message.textContent = "";
+  byId("contact-title").textContent = task.type === "pickup" || collecting ? "Sender contact" : "Receiver contact";
   const type = taskLabels[task.type];
   byId("detail-title").textContent = `${type} details`;
-  byId("detail-task-id").textContent = task.taskId;
+  byId("detail-task-id").textContent = [task.taskId, task.trackingNumber].filter(Boolean).join(" · ");
   const status = byId("detail-status");
   status.className = badgeClass(task.status);
   status.textContent = task.status;
-  byId("detail-location-title").textContent = `${type} location`;
+  byId("detail-location-title").textContent = collecting ? "Pickup location" : `${type} location`;
   byId("detail-location").textContent = task.address?.trim() || stop.location || "Location not available";
   byId("detail-appointment").hidden = !task.date;
   byId("detail-time").textContent = task.date
@@ -105,6 +121,7 @@ function renderTask(task, stop) {
   const name = element("div", "route-task-name");
   const type = taskLabels[task.type];
   name.append(element("span", `task-type task-${task.type}`, type), element("strong", "", task.taskId));
+  if (task.trackingNumber) name.append(element("span", "task-time", task.trackingNumber));
   if (task.date) {
     const date = task.date !== stop.routeDate ? formatDate(task.date) : "";
     const appointment = [date, task.startTime].filter(Boolean).join(" · ");
@@ -112,6 +129,7 @@ function renderTask(task, stop) {
   }
   const button = element("button", "view-details-btn", "View details");
   button.type = "button";
+  button.dataset.task = task.taskId;
   button.setAttribute("aria-label", `View details for ${type.toLowerCase()} ${task.taskId}`);
   button.addEventListener("click", () => openDetails(task, stop, button));
   row.append(name, element("span", badgeClass(task.status), task.status), button);
@@ -147,9 +165,50 @@ function renderRoute(stops) {
   routeMessage.hidden = stops.length > 0;
 }
 
-nav.route.addEventListener("click", () => changeView("route", byId("route-title")));
+async function refreshRoute(reopen) {
+  const version = ++routeVersion;
+  const { stops } = await riderRequest("/api/riders/me/route");
+  if (version !== routeVersion || (!reopen && currentView !== "route")) return;
+  const snapshot = JSON.stringify(stops);
+  if (reopen || previousStops !== snapshot) {
+    renderRoute(stops);
+    previousStops = snapshot;
+    routeMessage.classList.remove("state-error");
+  }
+  if (reopen && currentView === "detail" && currentTask === reopen) {
+    const button = [...routeList.querySelectorAll("[data-task]")].find(el => el.dataset.task === reopen.taskId);
+    if (button) button.click();
+    else changeView("route", byId("route-title"));
+  }
+}
+
+statusForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const task = currentTask;
+  if (!task?.nextStatus || update.disabled) return;
+  update.disabled = true;
+  message.textContent = "Saving…";
+  let saved = false;
+  try {
+    await riderRequest("/api/tasks/" + encodeURIComponent(task.taskId) + "/status", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: task.nextStatus, proof: statusForm.elements.proof.value })
+    });
+    saved = true;
+    await refreshRoute(task);
+    if (currentTask?.taskId === task.taskId) message.textContent = "Saved · " + task.nextStatus;
+  } catch (error) {
+    if (currentTask === task) message.textContent = saved ? "Saved. Reload to see the new status." : error.message;
+  } finally { update.disabled = false; }
+});
+
+function showRoute(focus) {
+  changeView("route", focus);
+  refreshRoute().catch(() => { /* Retry on the next interval. */ });
+}
+nav.route.addEventListener("click", () => showRoute(byId("route-title")));
 nav.settings.addEventListener("click", () => changeView("settings", byId("settings-title")));
-byId("back-to-assignments").addEventListener("click", () => changeView("route", openedFrom));
+byId("back-to-assignments").addEventListener("click", () => showRoute(openedFrom));
 
 try {
   const account = await getAccount();
@@ -157,8 +216,12 @@ try {
     location.replace(account ? "/" : "/login");
   } else {
     mountAccount(account, { profile: byId("rider-profile") });
-    const { stops } = await riderRequest("/api/riders/me/route");
-    renderRoute(stops);
+    setInterval(() => {
+      if (!document.hidden && currentView === "route" && !update.disabled) {
+        refreshRoute().catch(() => { /* Keep the last successful route. */ });
+      }
+    }, 5000);
+    await refreshRoute();
   }
 } catch (error) {
   routeMessage.classList.add("state-error");

@@ -37,7 +37,36 @@
       </div>
     </section>
     <section class="workspace container" aria-live="polite" aria-busy="false" id="workspace">
-      <div class="section-head"><div><h2 id="section-title">My parcels</h2><p class="section-description" id="section-description"></p></div></div>
+      <div class="section-head"><div><h2 id="section-title">My parcels</h2><p class="section-description" id="section-description"></p></div>
+        <button type="button" class="site-primary" id="create-parcel" hidden>+ Create parcel</button>
+      </div>
+      <dialog id="parcel-dialog" class="account-dialog" aria-labelledby="create-title">
+        <button type="button" class="dialog-close" aria-label="Close">×</button>
+        <h2 id="create-title">Create parcel</h2>
+        <form id="parcel-form" class="account-form">
+          <fieldset>
+            <legend>Sender</legend>
+            <label>Sender name<input name="senderName" maxlength="100" autocomplete="section-from name" required></label>
+            <label>Sender phone<input name="senderPhone" type="tel" maxlength="20" autocomplete="section-from tel" required></label>
+            <label class="wide">Pickup address<input name="senderAddress" maxlength="500" autocomplete="section-from street-address" required></label>
+          </fieldset>
+          <fieldset>
+            <legend>Receiver</legend>
+            <label>Receiver name<input name="receiverName" maxlength="100" autocomplete="off" required></label>
+            <label>Receiver phone<input name="receiverPhone" type="tel" maxlength="20" autocomplete="off" required></label>
+            <label class="wide">Delivery address<input name="receiverAddress" maxlength="500" autocomplete="off" required></label>
+          </fieldset>
+          <fieldset>
+            <legend>Shipment</legend>
+            <label>Parcel type<select name="parcelType"><option>Box</option><option>Document</option><option>Chilled</option><option>Frozen</option></select></label>
+            <label>Weight (kg)<input name="weight" type="number" min="0.01" max="99999999.99" step="0.01" required></label>
+            <label class="wide">Service<select name="serviceType"><option>Standard</option><option>Express</option></select></label>
+          </fieldset>
+          <p class="field-note">Chilled and frozen parcels require Express. A rider will be assigned when you create the parcel.</p>
+          <p class="account-error" role="alert" hidden></p>
+          <button class="site-primary" type="submit">Create parcel</button>
+        </form>
+      </dialog>
       <div id="tracking-content"><div class="empty-state"><h3>Enter your tracking number</h3><p>Look up a shipment using the form above.</p><a class="outline-action" href="/login">Sign in to see your parcels</a></div></div>
     </section>
   </main>

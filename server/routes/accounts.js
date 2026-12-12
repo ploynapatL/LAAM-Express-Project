@@ -140,7 +140,7 @@ function createAccountRouter(accounts) {
     res.json({ parcels: await accounts.findParcels(account.customer_id) });
   }));
 
-  return { router, sessionAccount };
+  return { router, sessionAccount, checkWrite };
 }
 
 module.exports = { createAccountRouter, validateIdentity, RIDER_ROLES };

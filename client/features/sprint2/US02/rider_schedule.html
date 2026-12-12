@@ -59,6 +59,13 @@
             <a id="call-customer" class="customer-call-button" aria-label="Call customer"><span aria-hidden="true">☎</span></a>
           </div>
         </div>
+        <form class="account-form" id="status-form" hidden>
+          <label id="proof-label" hidden>Proof of delivery
+            <input name="proof" maxlength="255" placeholder="e.g. Signed receipt reference">
+          </label>
+          <button class="site-primary" type="submit" id="update-status"></button>
+        </form>
+        <p id="status-message" role="status"></p>
       </div>
     </section>
 

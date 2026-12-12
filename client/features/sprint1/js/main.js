@@ -1,4 +1,4 @@
-import { accountRequest, getAccount, mountAccount } from '/assets/js/account.js';
+import { accountRequest, getAccount, mountAccount, submitAccountForm } from '/assets/js/account.js';
 import { getTracking, isValidTrackingNumber, normalizeTrackingNumber } from './tracking-api.js';
 
 const form = document.querySelector('#tracking-form');
@@ -9,6 +9,9 @@ const content = document.querySelector('#tracking-content');
 const workspace = document.querySelector('#workspace');
 const sectionTitle = document.querySelector('#section-title');
 const description = document.querySelector('#section-description');
+const createButton = document.querySelector('#create-parcel');
+const dialog = document.querySelector('#parcel-dialog');
+const parcelForm = document.querySelector('#parcel-form');
 let activeRequest = null;
 let account = null;
 let parcels = [];
@@ -41,7 +44,7 @@ function renderList() {
     return;
   }
   if (!parcels.length) {
-    content.innerHTML = '<div class="empty-state"><h3>No parcels yet</h3><p>Create your parcel delivery</p><span class="upcoming">Upcoming feature</span></div>';
+    content.innerHTML = '<div class="empty-state"><h3>No parcels yet</h3><p>Choose Create parcel to book your first delivery.</p></div>';
     return;
   }
   description.textContent = 'Shipments linked to your account.';
@@ -51,7 +54,7 @@ function renderList() {
       <div class="parcel-content">
         ${statusBadge(parcel.currentStatus)}
         <h3>${escapeHTML(parcel.trackingNumber)}</h3>
-        <p class="parcel-route">${escapeHTML(parcel.destination || 'Destination not available')}</p>
+        <p class="parcel-route">${escapeHTML(parcel.destination || 'Door-to-door delivery')}</p>
         <div class="card-footer">
           <span class="last-update">${escapeHTML(formatDate(parcel.updatedAt))}</span>
           <button class="outline-action" data-track="${escapeHTML(parcel.trackingNumber)}">More info <span aria-hidden="true">↗</span></button>
@@ -61,7 +64,7 @@ function renderList() {
 }
 function renderDetail(p) {
   sectionTitle.textContent = 'Parcel details';
-  description.textContent = 'Current delivery status and recorded parcel movements.';
+  description.textContent = p.currentStatus === 'Delivered' ? 'Delivery complete.' : 'Tracking updates refresh every 15 seconds.';
   const history = p.history.length ? `<ol class="timeline">${p.history.map((event, i) => `<li class="timeline-item ${i === 0 ? 'newest' : ''}"><span class="timeline-dot"></span><div class="event-content"><div class="event-top"><strong>${escapeHTML(event.status)}</strong><time>${escapeHTML(formatDate(event.timestamp))}</time></div><p>${escapeHTML(event.location || 'Location not available')}</p></div></li>`).join('')}</ol>` : `<div class="history-empty"><strong>No tracking updates yet</strong><p>The parcel record exists, but no movement events have been recorded. The latest known status is shown above.</p></div>`;
   content.innerHTML = `<div class="detail-grid"><div class="detail-main"><button class="back-link" id="back-to-list">← Back to parcels</button><article class="detail-card"><div class="detail-card-head"><div><span class="overline">TRACKING NUMBER</span><h3>${escapeHTML(p.trackingNumber)}</h3></div>${statusBadge(p.currentStatus)}</div><div class="delivery-graphic" aria-hidden="true"><div class="road-line"></div><div class="road-stop"><span>⌂</span><small>ORIGIN</small></div><div class="moving-truck">▣<span>→</span></div><div class="road-stop"><span>⌂</span><small>DESTINATION</small></div></div><div class="status-banner"><div class="status-icon">↗</div><div><small>CURRENT STATUS</small><h4>${escapeHTML(p.currentStatus)}</h4><p>Last recorded: ${escapeHTML(formatDate(p.updatedAt))}</p></div></div><div class="shipment-facts"><div><span>LATEST LOCATION</span><strong>${escapeHTML(p.latestLocation || 'Not available')}</strong></div><div><span>SERVICE TYPE</span><strong>${escapeHTML(p.serviceType || 'Not available')}</strong></div><div><span>ORIGIN</span><strong>${escapeHTML(p.origin || 'Not available')}</strong></div><div><span>DESTINATION</span><strong>${escapeHTML(p.destination || 'Not available')}</strong></div></div></article></div><aside class="history-panel"><div class="history-title"><div><span class="overline">MOVEMENT LOG</span><h3>Status history</h3></div><span class="event-count">${p.history.length} updates</span></div>${history}<div class="aside-foot"><button class="disabled-action" type="button" disabled title="Rider contact is not part of this sprint">Contact your rider <span>Coming later</span></button><p>For privacy, rider contact details are not provided by the public tracking API.</p></div></aside></div>`;
 }
@@ -108,9 +111,29 @@ async function loadAccount() {
     document.querySelector('#rider-link').hidden = account.type !== 'rider';
     mountAccount(account, { button: document.querySelector('#account-button') });
   }
-  if (account?.type === 'customer') await loadMyParcels();
+  if (account?.type === 'customer') {
+    createButton.hidden = false;
+    await loadMyParcels();
+  }
   else if (!showingTracking) renderList();
 }
+
+createButton.addEventListener('click', () => dialog.showModal());
+dialog.querySelector('.dialog-close').addEventListener('click', () => dialog.close());
+parcelForm.elements.parcelType.addEventListener('change', () => {
+  const expressOnly = ['Chilled', 'Frozen'].includes(parcelForm.elements.parcelType.value);
+  const service = parcelForm.elements.serviceType;
+  service.options[0].disabled = expressOnly;
+  if (expressOnly) service.value = 'Express';
+});
+submitAccountForm(parcelForm, async data => {
+  const { trackingNumber } = await accountRequest('/parcels', data);
+  parcelForm.elements.serviceType.options[0].disabled = false;
+  parcelForm.reset();
+  dialog.close();
+  await Promise.all([loadTracking(trackingNumber), loadMyParcels()]);
+  workspace.scrollIntoView({ block: 'start' });
+});
 
 function backToList({ push = true } = {}) {
   showingTracking = false;
@@ -121,6 +144,7 @@ function backToList({ push = true } = {}) {
   input.value = '';
   showError('');
   renderList();
+  if (account?.type === 'customer') loadMyParcels();
 }
 form.addEventListener('submit', event => { event.preventDefault(); loadTracking(input.value); });
 input.addEventListener('input', () => { if (!formError.hidden) showError(''); });
@@ -132,6 +156,29 @@ content.addEventListener('click', event => {
   if (event.target.closest('#retry-search')) return loadTracking(input.value);
 });
 window.addEventListener('popstate', () => { const no = getUrlTracking(); no ? loadTracking(no, { push: false }) : backToList({ push: false }); });
+// Keep the last successful result visible during background refreshes.
+let refreshing = false;
+setInterval(async () => {
+  if (document.hidden || refreshing || activeRequest || dialog.open) return;
+  refreshing = true;
+  try {
+    const no = getUrlTracking();
+    if (showingTracking && no && content.querySelector('.detail-card') &&
+        !content.querySelector('.status-pill.delivered')) {
+      const parcel = await getTracking(no);
+      if (showingTracking && !activeRequest && getUrlTracking() === no &&
+          parcel.currentStatus !== content.querySelector('.status-pill')?.textContent) renderDetail(parcel);
+    } else if (!showingTracking && account?.type === 'customer') {
+      const result = await accountRequest('/parcels/me');
+      if (!showingTracking && JSON.stringify(result.parcels) !== JSON.stringify(parcels)) {
+        parcels = result.parcels;
+        parcelError = '';
+        renderList();
+      }
+    }
+  } catch { /* Retry on the next interval without clearing the page. */ }
+  finally { refreshing = false; }
+}, 15000);
 const initial = getUrlTracking();
 if (initial) loadTracking(initial, { push: false });
 loadAccount();

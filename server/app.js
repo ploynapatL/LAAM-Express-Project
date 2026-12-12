@@ -5,6 +5,7 @@ const path = require('node:path');
 const { createPostgresRepository } = require('./repositories/postgres-repositories');
 const { createAccounts } = require('./repositories/accounts');
 const { createAccountRouter, RIDER_ROLES } = require('./routes/accounts');
+const { createParcelHandler } = require('./routes/parcels');
 const { createRiderRouter } = require('./routes/riders');
 
 const client = path.resolve(__dirname, '../client');
@@ -73,9 +74,10 @@ if (Number.isInteger(proxyHops) && proxyHops > 0) {
   app.use(cors({ origin: allowedOrigins }));
   app.use(express.json({ limit: '16kb' }));
 
-  const { router, sessionAccount } = createAccountRouter(accounts);
+  const { router, sessionAccount, checkWrite } = createAccountRouter(accounts);
   app.use('/api', router);
-  app.use('/api', createRiderRouter({ repository, riderTokens, sessionAccount }));
+  app.post('/api/parcels', checkWrite, createParcelHandler(repository, sessionAccount));
+  app.use('/api', createRiderRouter({ repository, riderTokens, sessionAccount, checkWrite }));
 
   app.get('/api/health', (_req, res) => res.json({
     status: 'ok',
