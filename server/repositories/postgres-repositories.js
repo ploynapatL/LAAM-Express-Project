@@ -1,6 +1,8 @@
 
 const pool = require("../config/db");
 
+const { publicLocations } = require('./parcel-locations');
+
 function createPostgresRepository(db = pool) {
   return {
     dataSource: "postgresql",
@@ -79,6 +81,7 @@ function createPostgresRepository(db = pool) {
            p.tracking_number,
            o.service_type,
            p.destination_zone,
+           o.sender_address, o.receiver_address,
            p.current_status
          FROM parcel p JOIN orders o ON o.order_id = p.order_id
          WHERE p.tracking_number = $1`,
@@ -108,8 +111,7 @@ function createPostgresRepository(db = pool) {
         trackingNumber: parcel.tracking_number,
         currentStatus: parcel.current_status,
         serviceType: parcel.service_type,
-        origin: null,
-        destination: parcel.destination_zone,
+        ...publicLocations(parcel),
 
         history: historyResult.rows.map(event => ({
           status: event.status,

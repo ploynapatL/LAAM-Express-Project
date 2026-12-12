@@ -40,7 +40,13 @@ test('parcel lifecycle, workload, atomic writes and assignment ownership', {
   const owner = n => one(`SELECT d.employee_id, d.delivery_id, d.delivery_status, d.delivery_date, d.proof_of_delivery
     FROM delivery d JOIN parcel p USING(parcel_id) WHERE p.tracking_number = $1`, [prefix + n]);
   await book(1);
-  await book(2);
+  await repo.createParcel(customer, prefix + 2, {
+    ...data, senderAddress: '12 Test street, Bangkok 10110', receiverAddress: '34 Test street, จ.เชียงใหม่ 50200'
+  });
+  const route = await repo.findByTrackingNumber(prefix + 2);
+  assert.equal(route.origin, 'Bangkok');
+  assert.equal(route.destination, 'Chiang Mai');
+  assert.equal(JSON.stringify(route).includes('street'), false);
   const task = await owner(1);
   assert.equal(task.employee_id, first);
   assert.equal((await owner(2)).employee_id, second);
@@ -62,7 +68,16 @@ test('parcel lifecycle, workload, atomic writes and assignment ownership', {
   assert.deepEqual(tracking.history.map(event => event.status),
     ['Delivered', 'Out for Delivery', 'In Transit', 'Picked Up', 'Parcel Created']);
   assert.equal(JSON.stringify(tracking).includes('street'), false);
-  assert.equal((await accounts.findParcels(customer)).find(p => p.trackingNumber === prefix + 1).currentStatus, 'Delivered');
+  assert.equal(tracking.origin, null);
+  assert.equal(tracking.destination, null);
+  const mine = await accounts.findParcels(customer);
+  const delivered = mine.find(p => p.trackingNumber === prefix + 1);
+  assert.equal(delivered.currentStatus, 'Delivered');
+  assert.equal(delivered.origin, data.senderAddress);
+  assert.equal(delivered.destination, data.receiverAddress);
+  assert.equal(mine.find(p => p.trackingNumber === prefix + 2).destination, 'Chiang Mai');
+  const other = await one("INSERT INTO customer(name) VALUES ('Other') RETURNING customer_id");
+  assert.deepEqual(await accounts.findParcels(other.customer_id), []);
   await book(3);
   assert.equal((await owner(3)).employee_id, first);
 });

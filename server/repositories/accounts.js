@@ -1,5 +1,7 @@
 const pool = require('../config/db');
 
+const { publicLocations } = require('./parcel-locations');
+
 function createAccounts(db = pool) {
   const accountFields = `a.account_id, a.username, a.email, a.password_hash,
     a.password_version, a.customer_id, a.employee_id, e.role`;
@@ -64,7 +66,8 @@ function createAccounts(db = pool) {
 
     async findParcels(customerId) {
       const { rows } = await db.query(`
-        SELECT p.tracking_number AS "trackingNumber", p.destination_zone AS destination,
+        SELECT p.tracking_number AS "trackingNumber", p.destination_zone,
+               o.sender_address, o.receiver_address,
                COALESCE(h.status, p.current_status) AS "currentStatus", h.timestamp AS "updatedAt"
         FROM orders o JOIN parcel p ON p.order_id = o.order_id
         LEFT JOIN LATERAL (
@@ -72,7 +75,16 @@ function createAccounts(db = pool) {
           WHERE parcel_id = p.parcel_id ORDER BY timestamp DESC, status_history_id DESC LIMIT 1
         ) h ON true
         WHERE o.customer_id = $1 ORDER BY o.order_date DESC, o.order_id DESC`, [customerId]);
-      return rows;
+      // Only /parcels/me for the authenticated owner may fall back to a
+      // private address when there's no public zone or province.
+      return rows.map(row => {
+        const { origin, destination } = publicLocations(row);
+        return {
+          trackingNumber: row.trackingNumber, currentStatus: row.currentStatus, updatedAt: row.updatedAt,
+          origin: origin || row.sender_address?.trim() || null,
+          destination: destination || row.receiver_address?.trim() || null
+        };
+      });
     }
   };
 }

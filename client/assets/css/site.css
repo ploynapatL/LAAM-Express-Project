@@ -265,3 +265,5 @@
   #parcel-form input, #parcel-form select { font-size: 16px; }
   .section-head { flex-wrap: wrap; }
 }
+
+.shipment-facts strong, .parcel-route { overflow-wrap: anywhere; }

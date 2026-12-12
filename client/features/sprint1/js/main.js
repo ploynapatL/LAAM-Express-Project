@@ -62,11 +62,23 @@ function renderList() {
       </div>
     </article>`).join('')}</div>`;
 }
+// Public tracking and the customer's own list can arrive in either order.
+function fillOwnerLocations() {
+  if (account?.type !== 'customer') return;
+  const tracking = content.querySelector('.detail-card h3')?.textContent;
+  const own = parcels.find(parcel => parcel.trackingNumber === tracking);
+  if (!own) return;
+  for (const element of content.querySelectorAll('[data-location]')) {
+    const label = own[element.dataset.location];
+    if (label) element.textContent = label;
+  }
+}
 function renderDetail(p) {
   sectionTitle.textContent = 'Parcel details';
   description.textContent = p.currentStatus === 'Delivered' ? 'Delivery complete.' : 'Tracking updates refresh every 15 seconds.';
   const history = p.history.length ? `<ol class="timeline">${p.history.map((event, i) => `<li class="timeline-item ${i === 0 ? 'newest' : ''}"><span class="timeline-dot"></span><div class="event-content"><div class="event-top"><strong>${escapeHTML(event.status)}</strong><time>${escapeHTML(formatDate(event.timestamp))}</time></div><p>${escapeHTML(event.location || 'Location not available')}</p></div></li>`).join('')}</ol>` : `<div class="history-empty"><strong>No tracking updates yet</strong><p>The parcel record exists, but no movement events have been recorded. The latest known status is shown above.</p></div>`;
-  content.innerHTML = `<div class="detail-grid"><div class="detail-main"><button class="back-link" id="back-to-list">← Back to parcels</button><article class="detail-card"><div class="detail-card-head"><div><span class="overline">TRACKING NUMBER</span><h3>${escapeHTML(p.trackingNumber)}</h3></div>${statusBadge(p.currentStatus)}</div><div class="delivery-graphic" aria-hidden="true"><div class="road-line"></div><div class="road-stop"><span>⌂</span><small>ORIGIN</small></div><div class="moving-truck">▣<span>→</span></div><div class="road-stop"><span>⌂</span><small>DESTINATION</small></div></div><div class="status-banner"><div class="status-icon">↗</div><div><small>CURRENT STATUS</small><h4>${escapeHTML(p.currentStatus)}</h4><p>Last recorded: ${escapeHTML(formatDate(p.updatedAt))}</p></div></div><div class="shipment-facts"><div><span>LATEST LOCATION</span><strong>${escapeHTML(p.latestLocation || 'Not available')}</strong></div><div><span>SERVICE TYPE</span><strong>${escapeHTML(p.serviceType || 'Not available')}</strong></div><div><span>ORIGIN</span><strong>${escapeHTML(p.origin || 'Not available')}</strong></div><div><span>DESTINATION</span><strong>${escapeHTML(p.destination || 'Not available')}</strong></div></div></article></div><aside class="history-panel"><div class="history-title"><div><span class="overline">MOVEMENT LOG</span><h3>Status history</h3></div><span class="event-count">${p.history.length} updates</span></div>${history}<div class="aside-foot"><button class="disabled-action" type="button" disabled title="Rider contact is not part of this sprint">Contact your rider <span>Coming later</span></button><p>For privacy, rider contact details are not provided by the public tracking API.</p></div></aside></div>`;
+  content.innerHTML = `<div class="detail-grid"><div class="detail-main"><button class="back-link" id="back-to-list">← Back to parcels</button><article class="detail-card"><div class="detail-card-head"><div><span class="overline">TRACKING NUMBER</span><h3>${escapeHTML(p.trackingNumber)}</h3></div>${statusBadge(p.currentStatus)}</div><div class="delivery-graphic" aria-hidden="true"><div class="road-line"></div><div class="road-stop"><span>⌂</span><small>ORIGIN</small></div><div class="moving-truck">▣<span>→</span></div><div class="road-stop"><span>⌂</span><small>DESTINATION</small></div></div><div class="status-banner"><div class="status-icon">↗</div><div><small>CURRENT STATUS</small><h4>${escapeHTML(p.currentStatus)}</h4><p>Last recorded: ${escapeHTML(formatDate(p.updatedAt))}</p></div></div><div class="shipment-facts"><div><span>LATEST LOCATION</span><strong>${escapeHTML(p.latestLocation || 'Not available')}</strong></div><div><span>SERVICE TYPE</span><strong>${escapeHTML(p.serviceType || 'Not available')}</strong></div><div><span>ORIGIN</span><strong data-location="origin">${escapeHTML(p.origin || 'Not available')}</strong></div><div><span>DESTINATION</span><strong data-location="destination">${escapeHTML(p.destination || 'Not available')}</strong></div></div></article></div><aside class="history-panel"><div class="history-title"><div><span class="overline">MOVEMENT LOG</span><h3>Status history</h3></div><span class="event-count">${p.history.length} updates</span></div>${history}<div class="aside-foot"><button class="disabled-action" type="button" disabled title="Rider contact is not part of this sprint">Contact your rider <span>Coming later</span></button><p>For privacy, rider contact details are not provided by the public tracking API.</p></div></aside></div>`;
+  fillOwnerLocations();
 }
 async function loadTracking(trackingNo, { push = true } = {}) {
   const no = normalizeTrackingNumber(trackingNo);
@@ -97,7 +109,8 @@ async function loadMyParcels() {
   } catch (error) {
     parcelError = error.message;
   }
-  if (!showingTracking) renderList();
+  if (showingTracking) fillOwnerLocations();
+  else renderList();
 }
 
 async function loadAccount() {

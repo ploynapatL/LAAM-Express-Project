@@ -67,3 +67,21 @@ test('rider updates require a delivery task, valid role and proof at completion'
   assert.equal((await request({ ...body, proof: ' ' }, 'rider', path)).status, 400);
   assert.equal((await request(body, 'rider', path)).status, 200);
 });
+
+test('tracking uses public provinces and preserves existing destination zones', () => {
+  const { publicLocations } = require('../repositories/parcel-locations');
+  const addresses = {
+    sender_address: '123 ถนนสุขุมวิท กทม. 10110',
+    receiver_address: '456 ถนนทดสอบ อ.เมือง จ.เชียงใหม่ 50200 ประเทศไทย'
+  };
+  assert.deepEqual(publicLocations(addresses), { origin: 'Bangkok', destination: 'Chiang Mai' });
+  assert.equal(publicLocations({ ...addresses, destination_zone: 'Zone B' }).destination, 'Zone B');
+  assert.deepEqual(publicLocations({
+    sender_address: '101 Main Road, NONTHABURI, 11000, Thailand',
+    receiver_address: '42 Demo Street, Chiang Mai 50200', destination_zone: '  '
+  }), { origin: 'Nonthaburi', destination: 'Chiang Mai' });
+  assert.deepEqual(publicLocations({
+    sender_address: '123 Bangkok Road', receiver_address: 'Private residence 10000'
+  }), { origin: null, destination: null });
+  assert.deepEqual(publicLocations({}), { origin: null, destination: null });
+});
